@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Pizza Master - Realistic Cooking</title>
+<style>
+:root { --bg-wall: #fdf2e9; --wood-dark: #5d4037; --wood-light: #8d6e63; --accent: #e65100; --green: #2e7d32; --red: #c62828; }
+* { box-sizing: border-box; user-select: none; -webkit-user-select: none; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+body { margin: 0; padding: 0; background: #2c1e16; display: flex; justify-content: center; align-items: center; min-height: 100vh; overflow: hidden; }
+#game-container { width: 100vw; max-width: 1100px; height: 100vh; max-height: 680px; background: linear-gradient(180deg, #ffe0b2 0%, #fff3e0 45%, #6d4c41 45%, #4e342e 100%); position: relative; border-radius: 14px; box-shadow: 0 20px 50px rgba(0,0,0,0.6); display: flex; flex-direction: column; overflow: hidden; }
+/* MENU SCREEN */
+#menu-screen { position: absolute; inset: 0; z-index: 50; background: radial-gradient(circle at center, #ffb74d, #e65100); display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; color: white; }
+#menu-screen h1 { font-size: 4rem; margin: 0; text-shadow: 0 6px 0 #8d2b00; letter-spacing: 2px; }
+#menu-screen p { font-size: 1.2rem; margin: 10px 0 30px; opacity: 0.95; }
+.btn-main { background: #43a047; color: white; border: none; padding: 16px 48px; font-size: 1.6rem; font-weight: bold; border-radius: 50px; cursor: pointer; box-shadow: 0 6px 0 #1b5e20; transition: transform 0.1s; }
+.btn-main:active { transform: translateY(4px); box-shadow: 0 2px 0 #1b5e20; }
+/* HUD TOP */
+#hud { height: 54px; background: #3e2723; color: #ffecb3; display: flex; justify-content: space-between; align-items: center; padding: 0 20px; font-weight: bold; font-size: 1.1rem; z-index: 10; border-bottom: 3px solid #26140f; }
+.hud-group { display: flex; gap: 20px; align-items: center; }
+.badge { background: rgba(0,0,0,0.35); padding: 5px 14px; border-radius: 20px; }
+/* CUSTOMER AREA */
+#customer-area { height: 185px; display: flex; align-items: flex-end; justify-content: center; gap: 20px; padding: 10px 25px; position: relative; }
+#customer-avatar { width: 120px; height: 145px; background: #ffcc80; border-radius: 60px 60px 20px 20px; border: 4px solid #4e342e; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; transition: transform 0.4s ease; box-shadow: 0 8px 15px rgba(0,0,0,0.2); }
+.chef-hat { width: 90px; height: 35px; background: #fff; border-radius: 20px 20px 5px 5px; position: absolute; top: -22px; border: 3px solid #4e342e; }
+#cust-eyes { font-size: 1.6rem; font-weight: bold; color: #3e2723; margin-top: 15px; }
+#cust-mouth { font-size: 1.4rem; color: #b71c1c; font-weight: bold; }
+#order-bubble { background: #fff; border: 4px solid #4e342e; border-radius: 20px; padding: 14px 20px; max-width: 520px; min-width: 340px; box-shadow: 0 8px 20px rgba(0,0,0,0.18); position: relative; }
+#order-bubble::before { content: ''; position: absolute; left: -18px; bottom: 35px; border-width: 10px 18px 10px 0; border-style: solid; border-color: transparent #4e342e transparent transparent; }
+#order-title { font-weight: bold; color: #e65100; margin-bottom: 6px; font-size: 1rem; }
+#order-details { font-size: 0.98rem; color: #333; line-height: 1.45; }
+/* COUNTER & KITCHEN */
+#kitchen { flex: 1; display: grid; grid-template-columns: 260px 1fr 270px; gap: 15px; padding: 15px 20px; align-items: stretch; }
+.station { background: rgba(38, 22, 16, 0.55); border: 2px solid rgba(255,255,255,0.12); border-radius: 16px; padding: 12px; display: flex; flex-direction: column; color: #fff; }
+.station h3 { margin: 0 0 10px; font-size: 1rem; text-align: center; color: #ffe082; letter-spacing: 0.5px; }
+/* INGREDIENTS & TOOLS */
+.tool-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.item-btn { background: #efebe9; color: #3e2723; border: 3px solid #8d6e63; border-radius: 12px; padding: 8px 6px; font-weight: bold; font-size: 0.85rem; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 3px; transition: 0.15s; }
+.item-btn:hover { background: #fff; }
+.item-btn.active { background: #ffe082; border-color: #ff6f00; transform: scale(1.04); box-shadow: 0 0 12px rgba(255,193,7,0.6); }
+.dot { width: 16px; height: 16px; border-radius: 50%; display: inline-block; border: 1px solid rgba(0,0,0,0.3); }
+/* WORKBENCH CANVAS */
+#workbench { display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative; }
+#pizza-canvas { background: radial-gradient(circle, #d7ccc8 62%, #a1887f 64%, #6d4c41 100%); border-radius: 50%; box-shadow: 0 12px 25px rgba(0,0,0,0.5); cursor: crosshair; touch-action: none; }
+#guide-banner { margin-top: 10px; background: rgba(0,0,0,0.65); padding: 7px 16px; border-radius: 20px; font-size: 0.92rem; color: #fff59d; text-align: center; min-height: 34px; }
+#progress-wrap { width: 240px; height: 10px; background: #3e2723; border-radius: 10px; overflow: hidden; margin-top: 6px; }
+#action-bar { height: 100%; width: 0%; background: #66bb6a; transition: width 0.08s; }
+/* OVEN STATION */
+#oven-box { background: #212121; border: 5px solid #5d4037; border-radius: 80px 80px 12px 12px; height: 155px; position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; margin-bottom: 10px; }
+#oven-fire { position: absolute; bottom: 0; width: 100%; height: 35px; background: linear-gradient(0deg, #ff3d00, #ff9100, transparent); opacity: 0; transition: opacity 0.3s; animation: flicker 0.25s infinite alternate; }
+@keyframes flicker { from { transform: scaleY(0.95); } to { transform: scaleY(1.1); } }
+#oven-pizza-preview { width: 90px; height: 30px; border-radius: 50%; background: #f5deb3; display: none; box-shadow: 0 0 15px #ff6d00; z-index: 2; transition: background 0.5s; }
+#oven-temp-bar { width: 100%; height: 18px; background: #333; border-radius: 10px; overflow: hidden; border: 2px solid #757575; margin-bottom: 8px; position: relative; }
+#oven-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #4fc3f7, #66bb6a 55%, #ffa726 75%, #ef5350 90%); }
+.sweet-spot { position: absolute; left: 55%; width: 23%; top: 0; bottom: 0; border-left: 2px dashed #fff; border-right: 2px dashed #fff; }
+.action-btn { width: 100%; padding: 10px; border: none; border-radius: 10px; font-weight: bold; font-size: 0.95rem; cursor: pointer; margin-bottom: 7px; color: white; transition: 0.15s; }
+.action-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.btn-bake { background: #ef6c00; }
+.btn-take { background: #2e7d32; }
+.btn-serve { background: #1565c0; }
+.btn-trash { background: #616161; margin-top: auto; }
+</style>
+</head>
+<body>
+<div id="game-container">
+<!-- MENU AWAL -->
+<div id="menu-screen">
+<h1>PIZZA MASTER</h1>
+<p>Gilas Adonan • Oles Saus • Tabur Topping • Panggang • Potong & Sajikan!</p>
+<button class="btn-main" onclick="startGame()">MULAI MEMASAK</button>
+</div>
+<!-- HUD ATAS -->
+<div id="hud">
+<div class="hud-group">
+<span>PIZZA MASTER</span>
+<span class="badge" id="hud-level">Level 1</span>
+</div>
+<div class="hud-group">
+<span class="badge" id="hud-coins">Koin: 0</span>
+<span class="badge" id="hud-score">Skor: 0</span>
+</div>
+</div>
+<!-- PELANGGAN -->
+<div id="customer-area">
+<div id="customer-avatar">
+<div class="chef-hat"></div>
+<div id="cust-eyes">• ‿ •</div>
+<div id="cust-mouth">◡</div>
+</div>
+<div id="order-bubble">
+<div id="order-title">PESANAN PELANGGAN #1</div>
+<div id="order-details">Menunggu pelanggan...</div>
+</div>
+</div>
+<!-- DAPUR UTAMA -->
+<div id="kitchen">
+<!-- KIRI: ALAT & BAHAN -->
+<div class="station">
+<h3>ALAT & BAHAN</h3>
+<div class="tool-grid" id="tools-container">
+<button class="item-btn" id="btn-dough" onclick="spawnDough()"><span>⚪</span>Adonan Baru</button>
+<button class="item-btn" id="tool-roller" onclick="selectTool('roller')"><span>🥖</span>Penggilas</button>
+<button class="item-btn" id="tool-sauce-tomato" onclick="selectTool('sauce_tomato')"><span class="dot" style="background:#d32f2f"></span>Saus Tomat</button>
+<button class="item-btn" id="tool-sauce-bbq" onclick="selectTool('sauce_bbq')"><span class="dot" style="background:#5d2906"></span>Saus BBQ</button>
+<button class="item-btn" id="tool-cheese" onclick="selectTool('Keju')"><span class="dot" style="background:#fdd835"></span>Keju</button>
+<button class="item-btn" id="tool-mushroom" onclick="selectTool('Jamur')"><span class="dot" style="background:#d7ccc8"></span>Jamur</button>
+<button class="item-btn" id="tool-sausage" onclick="selectTool('Sosis')"><span class="dot" style="background:#b71c1c"></span>Sosis</button>
+<button class="item-btn" id="tool-tomato" onclick="selectTool('Tomat')"><span class="dot" style="background:#e53935"></span>Tomat</button>
+<button class="item-btn" id="tool-onion" onclick="selectTool('Bawang')"><span class="dot" style="background:#8e24aa"></span>Bawang</button>
+<button class="item-btn" id="tool-cutter" onclick="selectTool('cutter')"><span>🔪</span>Pemotong</button>
+</div>
+</div>
+<!-- TENGAH: TALENAN KERJA -->
+<div class="station" id="workbench">
+<canvas id="pizza-canvas" width="290" height="290"></canvas>
+<div id="progress-wrap"><div id="action-bar"></div></div>
+<div id="guide-banner">Klik "Adonan Baru" di kiri untuk mulai memasak!</div>
+</div>
+<!-- KANAN: OVEN & SAJIKAN -->
+<div class="station">
+<h3>OVEN BATA</h3>
+<div id="oven-box">
+<div id="oven-pizza-preview"></div>
+<div id="oven-fire"></div>
+</div>
+<div id="oven-temp-bar">
+<div id="oven-fill"></div>
+<div class="sweet-spot" title="Area Matang Sempurna"></div>
+</div>
+<button class="action-btn btn-bake" id="btn-bake" onclick="putInOven()" disabled>Masukkan ke Oven</button>
+<button class="action-btn btn-take" id="btn-take" onclick="takeFromOven()" disabled>Angkat dari Oven</button>
+<button class="action-btn btn-serve" id="btn-serve" onclick="servePizza()" disabled>Sajikan ke Pelanggan</button>
+<button class="action-btn btn-trash" onclick="resetBoard()">Buang & Ulangi</button>
+</div>
+</div>
+</div>
+<script>
+const canvas = document.getElementById('pizza-canvas');
+const ctx = canvas.getContext('2d');
+const CX = 145, CY = 145;
+// Audio Synthesizer (Efek suara memasak realistis tanpa file eksternal)
+const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+function playSound(type) {
+if (audioCtx.state === 'suspended') audioCtx.resume();
+const osc = audioCtx.createOscillator();
+const gain = audioCtx.createGain();
+osc.connect(gain);
+gain.connect(audioCtx.destination);
+const now = audioCtx.currentTime;
+if (type === 'plop') {
+osc.type = 'sine';
+osc.frequency.setValueAtTime(180, now);
+osc.frequency.exponentialRampToValueAtTime(90, now + 0.12);
+gain.gain.setValueAtTime(0.25, now);
+gain.gain.exponentialRampToValueAtTime(0.01, now + 0.12);
+osc.start(now); osc.stop(now + 0.12);
+} else if (type === 'slice') {
+osc.type = 'sawtooth';
+osc.frequency.setValueAtTime(600, now);
+osc.frequency.exponentialRampToValueAtTime(200, now + 0.15);
+gain.gain.setValueAtTime(0.15, now);
+gain.gain.exponentialRampToValueAtTime(0.01, now + 0.15);
+osc.start(now); osc.stop(now + 0.15);
+} else if (type === 'ding') {
+osc.type = 'triangle';
+osc.frequency.setValueAtTime(880, now);
+osc.frequency.setValueAtTime(1320, now + 0.1);
+gain.gain.setValueAtTime(0.3, now);
+gain.gain.exponentialRampToValueAtTime(0.01, now + 0.5);
+osc.start(now); osc.stop(now + 0.5);
+} else if (type === 'coin') {
+osc.type = 'sine';
+osc.frequency.setValueAtTime(987, now);
+osc.frequency.setValueAtTime(1318, now + 0.08);
+gain.gain.setValueAtTime(0.25, now);
+gain.gain.exponentialRampToValueAtTime(0.01, now + 0.35);
+osc.start(now); osc.stop(now + 0.35);
+} else if (type === 'fail') {
+osc.type = 'sawtooth';
+osc.frequency.setValueAtTime(160, now);
+osc.frequency.linearRampToValueAtTime(90, now + 0.4);
+gain.gain.setValueAtTime(0.25, now);
+gain.gain.exponentialRampToValueAtTime(0.01, now + 0.4);
+osc.start(now); osc.stop(now + 0.4);
+}
+}
+// Game State
+let coins = 0, score = 0, level = 1, orderCount = 0;
+let currentTool = '';
+let isPointerDown = false;
+let lastPos = null;
+// Pizza State
+let pizza = {
+exists: false,
+doughRadius: 48, // target 118
+sauceType: '', // 'Tomat' | 'BBQ'
+sauceStrokes: [],
+sauceCoverage: 0,
+toppings: [], // {type, x, y, rot}
+state: 'prep', // 'prep' | 'baking' | 'baked' | 'burnt'
+bakeProgress: 0, // 0..100 (55..78 ideal, >85 burnt)
+cuts: 0 // target 3 cuts (6 slices)
+};
+let order = { sauce: 'Tomat', toppings: {}, slices: 6 };
+const TOPPING_LIST = ['Keju', 'Jamur', 'Sosis', 'Tomat', 'Bawang'];
+function startGame() {
+document.getElementById('menu-screen').style.display = 'none';
+generateOrder();
+drawBoard();
+}
+function generateOrder() {
+orderCount++;
+const sauces = ['Tomat', 'BBQ'];
+order.sauce = sauces[Math.floor(Math.random() * sauces.length)];
+order.toppings = {};
+const shuffled = [...TOPPING_LIST].sort(() => Math.random() - 0.5);
+const count = Math.min(2 + Math.floor(level / 2), 4);
+for (let i = 0; i < count; i++) {
+order.toppings[shuffled[i]] = 4; // 4 potong per jenis topping
+}
+setCustomerMood('neutral', `PESANAN PELANGGAN #${orderCount}`,
+`• Saus: <b>${order.sauce}</b><br>• Topping: <b>${Object.keys(order.toppings).map(t => `${t} (4x)`).join(', ')}</b><br>• Potong menjadi <b>6 bagian</b>`);
+}
+function setCustomerMood(mood, title, htmlText) {
+const eyes = document.getElementById('cust-eyes');
+const mouth = document.getElementById('cust-mouth');
+const avatar = document.getElementById('customer-avatar');
+if (mood === 'happy') {
+eyes.textContent = '★ ‿ ★'; mouth.textContent = 'ᗜ'; avatar.style.background = '#a5d6a7';
+} else if (mood === 'angry') {
+eyes.textContent = 'Ò ︵ Ó'; mouth.textContent = '︵'; avatar.style.background = '#ef9a9a';
+} else {
+eyes.textContent = '• ‿ •'; mouth.textContent = '◡'; avatar.style.background = '#ffcc80';
+}
+document.getElementById('order-title').textContent = title;
+document.getElementById('order-details').innerHTML = htmlText;
+}
+function selectTool(tool) {
+currentTool = tool;
+document.querySelectorAll('.item-btn').forEach(b => b.classList.remove('active'));
+const map = {
+'roller': 'tool-roller', 'sauce_tomato': 'tool-sauce-tomato', 'sauce_bbq': 'tool-sauce-bbq',
+'Keju': 'tool-cheese', 'Jamur': 'tool-mushroom', 'Sosis': 'tool-sausage',
+'Tomat': 'tool-tomato', 'Bawang': 'tool-onion', 'cutter': 'tool-cutter'
+};
+if (map[tool]) document.getElementById(map[tool]).classList.add('active');
+}
+function spawnDough() {
+if (pizza.exists && pizza.state === 'baking') return;
+resetBoard();
+pizza.exists = true;
+selectTool('roller');
+playSound('plop');
+updateGuide('Gesek-gesek adonan memakai Penggilas sampai melebar penuh!', 0);
+drawBoard();
+}
+function resetBoard() {
+pizza = { exists: false, doughRadius: 48, sauceType: '', sauceStrokes: [], sauceCoverage: 0, toppings: [], state: 'prep', bakeProgress: 0, cuts: 0 };
+document.getElementById('btn-bake').disabled = true;
+document.getElementById('btn-take').disabled = true;
+document.getElementById('btn-serve').disabled = true;
+document.getElementById('oven-fill').style.width = '0%';
+document.getElementById('oven-fire').style.opacity = '0';
+document.getElementById('oven-pizza-preview').style.display = 'none';
+updateGuide('Klik "Adonan Baru" di kiri untuk mulai memasak!', 0);
+drawBoard();
+}
+function updateGuide(text, pct) {
+document.getElementById('guide-banner').textContent = text;
+if (pct !== null) document.getElementById('action-bar').style.width = `${Math.min(100, pct)}%`;
+}
+// Pointer Interactions (Mouse & Touch)
+function getCanvasPos(e) {
+const rect = canvas.getBoundingClientRect();
+const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+return {
+x: (clientX - rect.left) * (canvas.width / rect.width),
+y: (clientY - rect.top) * (canvas.height / rect.height)
+};
+}
+canvas.addEventListener('pointerdown', (e) => {
+isPointerDown = true;
+const pos = getCanvasPos(e);
+lastPos = pos;
+handleCanvasTap(pos);
+});
+canvas.addEventListener('pointermove', (e) => {
+if (!isPointerDown || !pizza.exists) return;
+const pos = getCanvasPos(e);
+handleCanvasDrag(pos);
+lastPos = pos;
+});
+window.addEventListener('pointerup', () => {
+if (isPointerDown && currentTool === 'cutter' && pizza.state === 'baked' && lastPos) {
+// Selesaikan 1 garis potongan jika melewati tengah pizza
+if (pizza.cuts < 3) {
+pizza.cuts++;
+playSound('slice');
+drawBoard();
+if (pizza.cuts >= 3) {
+updateGuide('Pizza sudah terpotong 6 bagian! Klik "Sajikan ke Pelanggan".', 100);
+document.getElementById('btn-serve').disabled = false;
+} else {
+updateGuide(`Potongan ${pizza.cuts}/3 selesai. Tarik garis lurus lagi melewati tengah!`, (pizza.cuts / 3) * 100);
+}
+}
+}
+isPointerDown = false;
+lastPos = null;
+});
+function handleCanvasTap(pos) {
+if (!pizza.exists || pizza.state !== 'prep') return;
+const dist = Math.hypot(pos.x - CX, pos.y - CY);
+if (dist > pizza.doughRadius - 14) return;
+// Menaruh topping satu per satu tepat di posisi sentuhan
+if (TOPPING_LIST.includes(currentTool)) {
+if (pizza.doughRadius < 115) {
+updateGuide('Gilas adonan sampai lebar dulu sebelum menaruh topping!', null);
+return;
+}
+if (pizza.sauceCoverage < 100) {
+updateGuide('Oleskan saus secara merata terlebih dahulu!', null);
+return;
+}
+pizza.toppings.push({ type: currentTool, x: pos.x, y: pos.y, rot: Math.random() * Math.PI * 2 });
+playSound('plop');
+document.getElementById('btn-bake').disabled = false;
+updateGuide(`${currentTool} ditambahkan! Taruh topping lain atau masukkan ke oven.`, 100);
+drawBoard();
+}
+}
+function handleCanvasDrag(pos) {
+const dist = Math.hypot(pos.x - CX, pos.y - CY);
+if (pizza.state === 'prep') {
+// 1. Menggilas adonan
+if (currentTool === 'roller' && dist <= pizza.doughRadius + 15) {
+if (pizza.doughRadius < 118) {
+pizza.doughRadius += 1.4;
+const pct = ((pizza.doughRadius - 48) / (118 - 48)) * 100;
+updateGuide('Terus gilas adonan sampai lingkaran penuh...', pct);
+if (pizza.doughRadius >= 118) {
+pizza.doughRadius = 118;
+playSound('ding');
+updateGuide('Adonan siap! Pilih Saus Tomat atau BBQ lalu oleskan di atas adonan.', 100);
+}
+drawBoard();
+}
+}
+// 2. Mengoles saus melingkar
+if ((currentTool === 'sauce_tomato' || currentTool === 'sauce_bbq') && dist <= pizza.doughRadius - 16) {
+if (pizza.doughRadius < 115) {
+updateGuide('Gilas adonan dulu sampai lebar!', null);
+return;
+}
+const chosen = currentTool === 'sauce_tomato' ? 'Tomat' : 'BBQ';
+if (pizza.sauceType && pizza.sauceType !== chosen) {
+pizza.sauceStrokes = [];
+pizza.sauceCoverage = 0;
+}
+pizza.sauceType = chosen;
+pizza.sauceStrokes.push({ x: pos.x, y: pos.y });
+pizza.sauceCoverage = Math.min(100, pizza.sauceStrokes.length * 2.5);
+updateGuide(`Mengoles Saus ${chosen}... (${Math.floor(pizza.sauceCoverage)}%)`, pizza.sauceCoverage);
+if (pizza.sauceCoverage >= 100) {
+updateGuide('Saus merata! Sekarang klik topping lalu ketuk di atas pizza untuk menaburkannya.', 100);
+}
+drawBoard();
+}
+}
+}
+// Oven Loop
+setInterval(() => {
+if (pizza.state !== 'baking') return;
+pizza.bakeProgress += 0.9;
+document.getElementById('oven-fill').style.width = `${Math.min(100, pizza.bakeProgress)}%`;
+const preview = document.getElementById('oven-pizza-preview');
+if (pizza.bakeProgress < 55) {
+updateGuide('Memanggang... Tunggu indikator masuk ke area garis putih!', pizza.bakeProgress);
+} else if (pizza.bakeProgress >= 55 && pizza.bakeProgress <= 82) {
+preview.style.background = '#e67e22';
+updateGuide('MATANG SEMPURNA! Segera klik "Angkat dari Oven"!', 100);
+if (Math.abs(pizza.bakeProgress - 56) < 1) playSound('ding');
+} else if (pizza.bakeProgress > 82) {
+preview.style.background = '#212121';
+updateGuide('AWAS GOSONG! Cepat angkat atau buang!', 100);
+}
+if (pizza.bakeProgress >= 100) {
+pizza.state = 'burnt';
+document.getElementById('oven-fire').style.opacity = '0';
+document.getElementById('oven-pizza-preview').style.display = 'none';
+document.getElementById('btn-take').disabled = true;
+document.getElementById('btn-serve').disabled = false;
+playSound('fail');
+updateGuide('Pizza gosong total! Buang ke tempat sampah atau tanggung risikonya.', 100);
+drawBoard();
+}
+}, 100);
+function putInOven() {
+if (!pizza.exists || pizza.state !== 'prep') return;
+pizza.state = 'baking';
+document.getElementById('btn-bake').disabled = true;
+document.getElementById('btn-take').disabled = false;
+document.getElementById('oven-fire').style.opacity = '1';
+document.getElementById('oven-pizza-preview').style.display = 'block';
+drawBoard();
+}
+function takeFromOven() {
+if (pizza.state !== 'baking') return;
+document.getElementById('oven-fire').style.opacity = '0';
+document.getElementById('oven-pizza-preview').style.display = 'none';
+document.getElementById('btn-take').disabled = true;
+if (pizza.bakeProgress < 50) {
+pizza.state = 'prep';
+updateGuide('Masih mentah! Masukkan lagi ke oven sampai area matang.', pizza.bakeProgress);
+document.getElementById('btn-bake').disabled = false;
+} else if (pizza.bakeProgress <= 84) {
+pizza.state = 'baked';
+selectTool('cutter');
+updateGuide('Pilih Pemotong lalu tarik garis lurus melewati tengah pizza (3x)!', 0);
+} else {
+pizza.state = 'burnt';
+document.getElementById('btn-serve').disabled = false;
+updateGuide('Terlalu lama! Pizza sudah gosong.', 100);
+}
+drawBoard();
+}
+function servePizza() {
+if (!pizza.exists) return;
+let success = true;
+let reason = '';
+if (pizza.state === 'burnt') {
+success = false; reason = 'Pizza ini gosong hitam! Tidak bisa dimakan!';
+} else if (pizza.cuts < 3) {
+success = false; reason = 'Pizza belum dipotong menjadi 6 bagian!';
+} else if (pizza.sauceType !== order.sauce) {
+success = false; reason = `Saya pesan saus ${order.sauce}, bukan ${pizza.sauceType || 'tanpa saus'}!`;
+} else {
+const counts = {};
+pizza.toppings.forEach(t => counts[t.type] = (counts[t.type] || 0) + 1);
+for (const [reqTop, reqQty] of Object.entries(order.toppings)) {
+if ((counts[reqTop] || 0) < reqQty) {
+success = false; reason = `Topping ${reqTop} kurang (butuh ${reqQty} potong)!`;
+break;
+}
+}
+for (const actualTop of Object.keys(counts)) {
+if (!order.toppings[actualTop]) {
+success = false; reason = `Saya tidak memesan topping ${actualTop}!`;
+break;
+}
+}
+}
+if (success) {
+const earnedCoins = 30 * level;
+const earnedScore = 150 * level;
+coins += earnedCoins;
+score += earnedScore;
+if (orderCount % 3 === 0) level++;
+document.getElementById('hud-coins').textContent = `Koin: ${coins}`;
+document.getElementById('hud-score').textContent = `Skor: ${score}`;
+document.getElementById('hud-level').textContent = `Level: ${level}`;
+playSound('coin');
+setCustomerMood('happy', 'PELANGGAN SANGAT PUAS!', `Luar biasa Chef! Ini tips +${earnedCoins} Koin untukmu!`);
+} else {
+playSound('fail');
+setCustomerMood('angry', 'PELANGGAN KECEWA!', reason);
+}
+resetBoard();
+setTimeout(generateOrder, 2400);
+}
+// Render Realistis di Canvas
+function drawBoard() {
+ctx.clearRect(0, 0, canvas.width, canvas.height);
+// Serat Talenan Kayu
+ctx.strokeStyle = 'rgba(62, 39, 35, 0.15)';
+ctx.lineWidth = 2;
+for (let i = 30; i < 270; i += 22) {
+ctx.beginPath(); ctx.moveTo(25, i); ctx.lineTo(265, i); ctx.stroke();
+}
+if (!pizza.exists || pizza.state === 'baking') return;
+// 1. Adonan Pizza
+ctx.save();
+ctx.beginPath();
+ctx.arc(CX, CY, pizza.doughRadius, 0, Math.PI * 2);
+if (pizza.state === 'burnt') {
+ctx.fillStyle = '#262626';
+} else if (pizza.state === 'baked') {
+ctx.fillStyle = '#e69d45';
+} else {
+ctx.fillStyle = '#f7e3b5';
+}
+ctx.fill();
+ctx.lineWidth = pizza.doughRadius > 90 ? 10 : 4;
+ctx.strokeStyle = pizza.state === 'burnt' ? '#111' : (pizza.state === 'baked' ? '#b86b14' : '#e0c084');
+ctx.stroke();
+ctx.restore();
+// 2. Olesan Saus Realistis
+if (pizza.sauceStrokes.length > 0) {
+ctx.save();
+ctx.beginPath();
+ctx.arc(CX, CY, pizza.doughRadius - 12, 0, Math.PI * 2);
+ctx.clip();
+const baseColor = pizza.state === 'burnt' ? '#1c1c1c' : (pizza.sauceType === 'Tomat' ? '#c62828' : '#4e2208');
+if (pizza.sauceCoverage >= 100) {
+ctx.fillStyle = baseColor;
+ctx.beginPath();
+ctx.arc(CX, CY, pizza.doughRadius - 13, 0, Math.PI * 2);
+ctx.fill();
+} else {
+ctx.fillStyle = baseColor;
+pizza.sauceStrokes.forEach(s => {
+ctx.beginPath(); ctx.arc(s.x, s.y, 18, 0, Math.PI * 2); ctx.fill();
+});
+}
+ctx.restore();
+}
+// 3. Topping Detail
+pizza.toppings.forEach(t => {
+ctx.save();
+ctx.translate(t.x, t.y);
+ctx.rotate(t.rot);
+if (pizza.state === 'burnt') {
+ctx.fillStyle = '#141414';
+ctx.beginPath(); ctx.arc(0, 0, 10, 0, Math.PI * 2); ctx.fill();
+} else if (t.type === 'Keju') {
+ctx.fillStyle = pizza.state === 'baked' ? '#ffb300' : '#fff176';
+ctx.fillRect(-12, -3, 24, 6);
+ctx.fillRect(-4, -10, 7, 20);
+} else if (t.type === 'Sosis') {
+ctx.fillStyle = '#b71c1c';
+ctx.beginPath(); ctx.arc(0, 0, 12, 0, Math.PI * 2); ctx.fill();
+ctx.fillStyle = '#ef9a9a';
+ctx.beginPath(); ctx.arc(-4, -3, 2, 0, Math.PI * 2); ctx.arc(4, 3, 2, 0, Math.PI * 2); ctx.fill();
+} else if (t.type === 'Jamur') {
+ctx.fillStyle = '#d7ccc8';
+ctx.beginPath(); ctx.arc(0, -2, 11, Math.PI, 0); ctx.fill();
+ctx.fillRect(-4, -2, 8, 9);
+} else if (t.type === 'Tomat') {
+ctx.fillStyle = '#e53935';
+ctx.beginPath(); ctx.arc(0, 0, 11, 0, Math.PI * 2); ctx.fill();
+ctx.strokeStyle = '#ffcdd2'; ctx.lineWidth = 2; ctx.stroke();
+} else if (t.type === 'Bawang') {
+ctx.strokeStyle = '#8e24aa'; ctx.lineWidth = 3.5;
+ctx.beginPath(); ctx.arc(0, 0, 10, 0, Math.PI * 1.5); ctx.stroke();
+}
+ctx.restore();
+});
+// 4. Garis Potongan Pizza
+if (pizza.cuts > 0) {
+ctx.save();
+ctx.strokeStyle = '#3e2723';
+ctx.lineWidth = 3;
+for (let i = 0; i < pizza.cuts; i++) {
+const angle = (i * Math.PI) / 3;
+ctx.beginPath();
+ctx.moveTo(CX + Math.cos(angle) * pizza.doughRadius, CY + Math.sin(angle) * pizza.doughRadius);
+ctx.lineTo(CX - Math.cos(angle) * pizza.doughRadius, CY - Math.sin(angle) * pizza.doughRadius);
+ctx.stroke();
+}
+ctx.restore();
+}
+}
+</script>
+</body>
+</html>
