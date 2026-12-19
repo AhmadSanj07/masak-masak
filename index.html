@@ -1,0 +1,744 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pizza Simulator 3D - Open World</title>
+<style>
+  * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, sans-serif; user-select: none; }
+  body { margin: 0; overflow: hidden; background: #0f172a; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+
+  /* HUD Modern Glassmorphism */
+  #hud-top {
+    position: fixed; top: 16px; left: 16px; right: 16px;
+    display: flex; justify-content: space-between; align-items: flex-start;
+    pointer-events: none; z-index: 10;
+  }
+  .glass-panel {
+    background: rgba(15, 23, 42, 0.78);
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    color: #f8fafc;
+    padding: 12px 18px;
+    border-radius: 14px;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
+  }
+  .stats-row { display: flex; gap: 16px; font-size: 16px; font-weight: 700; }
+  .money-text { color: #4ade80; }
+  .carry-text { color: #38bdf8; }
+  .quest-box { max-width: 420px; border-left: 4px solid #f59e0b; }
+  .quest-title { font-size: 12px; text-transform: uppercase; color: #fbbf24; letter-spacing: 1px; font-weight: 800; }
+  .quest-desc { font-size: 14px; margin-top: 4px; line-height: 1.4; }
+
+  /* Prompt Interaksi Tengah Bawah */
+  #prompt-box {
+    position: fixed; bottom: 85px; left: 50%; transform: translateX(-50%);
+    background: linear-gradient(135deg, #f97316, #ea580c);
+    color: white; padding: 12px 26px; border-radius: 30px;
+    font-weight: 700; font-size: 15px; letter-spacing: 0.3px;
+    box-shadow: 0 10px 25px rgba(234, 88, 12, 0.5);
+    border: 2px solid rgba(255,255,255,0.8);
+    display: none; z-index: 15;
+    animation: float 1.5s ease-in-out infinite;
+  }
+  @keyframes float {
+    0%, 100% { transform: translate(-50%, 0); }
+    50% { transform: translate(-50%, -6px); }
+  }
+
+  /* Panduan Kontrol */
+  #controls-bar {
+    position: fixed; bottom: 16px; left: 16px;
+    background: rgba(15, 23, 42, 0.75); backdrop-filter: blur(8px);
+    color: #cbd5e1; padding: 10px 16px; border-radius: 12px;
+    font-size: 13px; border: 1px solid rgba(255,255,255,0.1);
+  }
+  kbd {
+    background: #334155; color: #fff; padding: 2px 7px;
+    border-radius: 5px; font-weight: 700; border-bottom: 2px solid #1e293b;
+  }
+
+  /* Toast Notifikasi (Pengganti Alert Jadul) */
+  #toast {
+    position: fixed; top: 90px; left: 50%; transform: translateX(-50%);
+    background: #10b981; color: white; padding: 12px 24px;
+    border-radius: 12px; font-weight: 700; font-size: 15px;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.4);
+    opacity: 0; pointer-events: none; transition: opacity 0.3s; z-index: 50;
+  }
+  #toast.show { opacity: 1; }
+  #toast.error { background: #ef4444; }
+
+  /* Modal Interior (Dapur, Supermarket, Toko Dekor) */
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(2, 6, 23, 0.78);
+    backdrop-filter: blur(6px); display: none;
+    align-items: center; justify-content: center; z-index: 40;
+  }
+  .modal-backdrop.active { display: flex; }
+  .modal-card {
+    background: #1e293b; color: #f8fafc; width: 760px; max-width: 94vw;
+    border-radius: 20px; border: 1px solid rgba(255,255,255,0.15);
+    padding: 24px; box-shadow: 0 25px 50px rgba(0,0,0,0.6);
+  }
+  .modal-top {
+    display: flex; justify-content: space-between; align-items: center;
+    border-bottom: 1px solid #334155; padding-bottom: 14px; margin-bottom: 18px;
+  }
+  .btn-close {
+    background: #ef4444; color: white; border: none; padding: 8px 16px;
+    border-radius: 10px; font-weight: 700; cursor: pointer;
+  }
+
+  /* Dapur Simulator UI */
+  .kitchen-grid { display: grid; grid-template-columns: 1fr 1.2fr; gap: 20px; }
+  .prep-station {
+    background: #0f172a; border-radius: 16px; padding: 20px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    border: 1px solid #334155;
+  }
+  .pizza-pan {
+    width: 190px; height: 190px; border-radius: 50%;
+    background: radial-gradient(circle, #475569, #1e293b);
+    border: 6px solid #64748b; display: flex; align-items: center; justify-content: center;
+    box-shadow: inset 0 4px 12px rgba(0,0,0,0.6);
+  }
+  .p-dough {
+    width: 160px; height: 160px; border-radius: 50%; background: #fde68a;
+    display: none; position: relative; overflow: hidden; transition: 0.4s;
+  }
+  .p-sauce { position: absolute; inset: 12px; border-radius: 50%; background: #dc2626; display: none; }
+  .p-cheese { position: absolute; inset: 15px; border-radius: 50%; background: #fef08a; display: none; }
+  .p-tops {
+    position: absolute; inset: 0; display: flex; align-items: center;
+    justify-content: center; flex-wrap: wrap; padding: 24px; font-size: 26px;
+  }
+  .tools-list { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .tool-btn {
+    background: #334155; color: white; border: 1px solid #475569;
+    padding: 12px; border-radius: 12px; font-weight: 600; cursor: pointer;
+    text-align: left; display: flex; justify-content: space-between; transition: 0.15s;
+  }
+  .tool-btn:hover { background: #475569; border-color: #f59e0b; }
+  .tool-btn span { color: #fbbf24; font-size: 13px; }
+  .btn-pack {
+    grid-column: span 2; background: linear-gradient(135deg, #10b981, #059669);
+    border: none; padding: 14px; border-radius: 12px; color: white;
+    font-weight: 800; font-size: 15px; cursor: pointer; margin-top: 6px;
+  }
+
+  /* Grid Toko 3D */
+  .items-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .item-box {
+    background: #0f172a; border: 1px solid #334155; border-radius: 14px;
+    padding: 16px; text-align: center;
+  }
+  .item-box button {
+    margin-top: 10px; width: 100%; padding: 9px; border: none; border-radius: 8px;
+    background: #3b82f6; color: white; font-weight: 700; cursor: pointer;
+  }
+  .item-box button:disabled { background: #475569; cursor: not-allowed; }
+</style>
+<!-- Import Three.js 3D Engine -->
+<script src="https://cloudflare.com"></script>
+</head>
+<body>
+
+<div id="hud-top">
+  <div class="glass-panel stats-row">
+    <div class="money-text">💵 $<span id="ui-money">80</span></div>
+    <div class="carry-text">📦 Bawaan: <span id="ui-carry">Kosong</span></div>
+    <div>⭐ Bonus Tip: +$<span id="ui-tip">0</span></div>
+  </div>
+  <div class="glass-panel quest-box">
+    <div class="quest-title">📋 Pesanan Aktif</div>
+    <div class="quest-desc" id="ui-quest">Memuat pesanan pelanggan...</div>
+  </div>
+</div>
+
+<div id="toast">Notifikasi</div>
+<div id="prompt-box">Tekan [SPASI] untuk Masuk</div>
+
+<div id="controls-bar">
+  <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / <kbd>Panah</kbd> Jalan &nbsp;|&nbsp;
+  <kbd>SPASI</kbd> Masuk / Antar &nbsp;|&nbsp;
+  <kbd>E</kbd> Naik / Turun Motor Kurir
+</div>
+
+<!-- MODAL DAPUR -->
+<div class="modal-backdrop" id="modal-kitchen">
+  <div class="modal-card">
+    <div class="modal-top">
+      <h2 style="margin:0;">👨‍🍳 Meja Produksi Dapur Restoran</h2>
+      <button class="btn-close" onclick="closeModal()">Tutup [ESC]</button>
+    </div>
+    <div id="kitchen-target" style="background:#0f172a; padding:12px; border-radius:10px; margin-bottom:15px; color:#fbbf24; font-weight:600;"></div>
+    <div class="kitchen-grid">
+      <div class="prep-station">
+        <div class="pizza-pan">
+          <div class="p-dough" id="p-dough">
+            <div class="p-sauce" id="p-sauce"></div>
+            <div class="p-cheese" id="p-cheese"></div>
+            <div class="p-tops" id="p-tops"></div>
+          </div>
+        </div>
+        <div id="p-status" style="margin-top:12px; font-size:13px; color:#94a3b8;">Siapkan adonan di atas loyang</div>
+      </div>
+      <div class="tools-list">
+        <button class="tool-btn" onclick="cookStep('dough')">🫓 Adonan <span id="k-dough">5</span></button>
+        <button class="tool-btn" onclick="cookStep('sauce')">🍅 Saus Tomat <span id="k-sauce">5</span></button>
+        <button class="tool-btn" onclick="cookStep('cheese')">🧀 Mozzarella <span id="k-cheese">5</span></button>
+        <button class="tool-btn" onclick="cookStep('sosis')">🍕 Pepperoni <span id="k-sosis">8</span></button>
+        <button class="tool-btn" onclick="cookStep('jamur')">🍄 Jamur <span id="k-jamur">8</span></button>
+        <button class="tool-btn" onclick="cookStep('bake')">🔥 Panggang Oven <span>350°C</span></button>
+        <button class="btn-pack" onclick="finishPizza()">📦 Kemas dalam Kotak Delivery</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL SUPERMARKET -->
+<div class="modal-backdrop" id="modal-market">
+  <div class="modal-card">
+    <div class="modal-top">
+      <h2 style="margin:0;">🛒 Supermarket Grosir Bahan</h2>
+      <button class="btn-close" onclick="closeModal()">Tutup [ESC]</button>
+    </div>
+    <div class="items-grid" id="market-list"></div>
+  </div>
+</div>
+
+<!-- MODAL TOKO DEKORASI -->
+<div class="modal-backdrop" id="modal-decor">
+  <div class="modal-card">
+    <div class="modal-top">
+      <h2 style="margin:0;">🪴 Showroom Dekorasi 3D Restoran</h2>
+      <button class="btn-close" onclick="closeModal()">Tutup [ESC]</button>
+    </div>
+    <p style="color:#94a3b8; margin-top:0; font-size:14px;">Setiap dekorasi yang dibeli akan langsung muncul dalam bentuk <b>objek 3D di teras restoranmu</b> dan menambah tip pengiriman!</p>
+    <div class="items-grid" id="decor-list"></div>
+  </div>
+</div>
+
+<script>
+  // --- INISIALISASI ENGINE 3D THREE.JS ---
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x7dd3fc); // Langit biru cerah
+  scene.fog = new THREE.Fog(0x7dd3fc, 45, 130);
+
+  const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 200);
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  document.body.appendChild(renderer.domElement);
+
+  // Pencahayaan Matahari & Ambient Realistis
+  const ambientLight = new THREE.AmbientLight(0xffffff, 0.55);
+  scene.add(ambientLight);
+
+  const sunLight = new THREE.DirectionalLight(0xfffbeb, 0.9);
+  sunLight.position.set(35, 55, 30);
+  sunLight.castShadow = true;
+  sunLight.shadow.mapSize.width = 2048;
+  sunLight.shadow.mapSize.height = 2048;
+  sunLight.shadow.camera.near = 1;
+  sunLight.shadow.camera.far = 150;
+  const d = 55;
+  sunLight.shadow.camera.left = -d;
+  sunLight.shadow.camera.right = d;
+  sunLight.shadow.camera.top = d;
+  sunLight.shadow.camera.bottom = -d;
+  scene.add(sunLight);
+
+  // --- MEMBANGUN DUNIA KOTA 3D ---
+  // Tanah Rumput Kota
+  const ground = new THREE.Mesh(
+    new THREE.PlaneGeometry(160, 160),
+    new THREE.MeshStandardMaterial({ color: 0x4ade80, roughness: 0.9 })
+  );
+  ground.rotation.x = -Math.PI / 2;
+  ground.receiveShadow = true;
+  scene.add(ground);
+
+  // Jalan Aspal Kota (Persimpangan)
+  const roadMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.8 });
+  const roadH = new THREE.Mesh(new THREE.PlaneGeometry(140, 12), roadMat);
+  roadH.rotation.x = -Math.PI / 2;
+  roadH.position.y = 0.02;
+  roadH.receiveShadow = true;
+  scene.add(roadH);
+
+  const roadV = new THREE.Mesh(new THREE.PlaneGeometry(12, 140), roadMat);
+  roadV.rotation.x = -Math.PI / 2;
+  roadV.position.y = 0.02;
+  roadV.receiveShadow = true;
+  scene.add(roadV);
+
+  // Marka Jalan Putih
+  const stripeMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+  for (let i = -60; i <= 60; i += 8) {
+    const s1 = new THREE.Mesh(new THREE.PlaneGeometry(4, 0.35), stripeMat);
+    s1.rotation.x = -Math.PI / 2;
+    s1.position.set(i, 0.04, 0);
+    scene.add(s1);
+
+    const s2 = new THREE.Mesh(new THREE.PlaneGeometry(0.35, 4), stripeMat);
+    s2.rotation.x = -Math.PI / 2;
+    s2.position.set(0, 0.04, i);
+    scene.add(s2);
+  }
+
+  // Helper membuat label nama 3D di atas gedung
+  function createSignSprite(text, bgColor) {
+    const c = document.createElement('canvas');
+    c.width = 512; c.height = 128;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = bgColor;
+    ctx.beginPath();
+    ctx.roundRect(10, 10, 492, 108, 24);
+    ctx.fill();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 8;
+    ctx.stroke();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 38px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, 256, 66);
+    const tex = new THREE.CanvasTexture(c);
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex }));
+    sprite.scale.set(11, 2.8, 1);
+    return sprite;
+  }
+
+  // Daftar Gedung 3D & Zona Pintu
+  const colliders = [];
+  const zones = [];
+
+  function buildBuilding(id, label, x, z, w, h, d, wallColor, roofColor, doorOffsetZ) {
+    const group = new THREE.Group();
+    // Badan Gedung
+    const body = new THREE.Mesh(
+      new THREE.BoxGeometry(w, h, d),
+      new THREE.MeshStandardMaterial({ color: wallColor, roughness: 0.6 })
+    );
+    body.position.y = h / 2;
+    body.castShadow = true;
+    body.receiveShadow = true;
+    group.add(body);
+
+    // Atap Limas / Miring
+    const roof = new THREE.Mesh(
+      new THREE.ConeGeometry(Math.max(w, d) * 0.78, 4, 4),
+      new THREE.MeshStandardMaterial({ color: roofColor, roughness: 0.7 })
+    );
+    roof.position.y = h + 2;
+    roof.rotation.y = Math.PI / 4;
+    roof.castShadow = true;
+    group.add(roof);
+
+    // Pintu Masuk 3D
+    const door = new THREE.Mesh(
+      new THREE.BoxGeometry(2.4, 3.6, 0.4),
+      new THREE.MeshStandardMaterial({ color: 0x451a03 })
+    );
+    door.position.set(0, 1.8, doorOffsetZ > 0 ? d / 2 : -d / 2);
+    group.add(door);
+
+    // Papan Nama Melayang
+    const sign = createSignSprite(label, roofColor);
+    sign.position.set(0, h + 5.5, 0);
+    group.add(sign);
+
+    group.position.set(x, 0, z);
+    scene.add(group);
+
+    // Simpan kotak tabrakan
+    colliders.push({ minX: x - w / 2 - 0.8, maxX: x + w / 2 + 0.8, minZ: z - d / 2 - 0.8, maxZ: z + d / 2 + 0.8 });
+
+    // Lingkaran Zona Interaksi di Depan Pintu
+    const zoneX = x;
+    const zoneZ = z + doorOffsetZ;
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(1.4, 2.0, 32),
+      new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide })
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(zoneX, 0.06, zoneZ);
+    scene.add(ring);
+
+    zones.push({ id, label, x: zoneX, z: zoneZ, ring });
+  }
+
+  // Bangun 5 Gedung Utama di Sekeliling Persimpangan
+  buildBuilding('kitchen', '🍕 RESTORAN PIZZA', -18, -18, 14, 7, 12, 0xfef3c7, 0xdc2626, 8);
+  buildBuilding('market', '🛒 SUPERMARKET', 18, -18, 15, 7, 12, 0xe0f2fe, 0x2563eb, 8);
+  buildBuilding('decor', '🪴 TOKO DEKORASI', -18, 18, 13, 6.5, 11, 0xffedd5, 0xd97706, -7.5);
+  buildBuilding('house1', '🏠 RUMAH PAK BUDI', 16, 18, 10, 6, 10, 0xdcfce7, 0x059669, -7);
+  buildBuilding('house2', '🏡 RUMAH BU SINTA', 34, 18, 10, 6, 10, 0xf3e8ff, 0x7c3aed, -7);
+
+  // Tambahkan Pohon 3D di Pinggir Jalan
+  function addTree(x, z) {
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.6, 3), new THREE.MeshStandardMaterial({ color: 0x78350f }));
+    trunk.position.set(x, 1.5, z);
+    trunk.castShadow = true;
+    scene.add(trunk);
+
+    const leaves = new THREE.Mesh(new THREE.DodecahedronGeometry(2.2), new THREE.MeshStandardMaterial({ color: 0x16a34a }));
+    leaves.position.set(x, 4.2, z);
+    leaves.castShadow = true;
+    scene.add(leaves);
+  }
+  [[-32, -10], [-32, 10], [32, -10], [-8, -32], [8, -32], [-8, 32]].forEach(p => addTree(p[0], p[1]));
+
+  // --- KARAKTER PEMAIN 3D & MOTOR KURIR 3D ---
+  const playerGroup = new THREE.Group();
+  // Badan Koki
+  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.75, 1.6, 16), new THREE.MeshStandardMaterial({ color: 0xffffff }));
+  torso.position.y = 1.3;
+  torso.castShadow = true;
+  playerGroup.add(torso);
+  // Kepala
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.55, 16, 16), new THREE.MeshStandardMaterial({ color: 0xfed7aa }));
+  head.position.y = 2.5;
+  head.castShadow = true;
+  playerGroup.add(head);
+  // Topi Koki
+  const hat = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.45, 0.7, 16), new THREE.MeshStandardMaterial({ color: 0xffffff }));
+  hat.position.y = 3.1;
+  playerGroup.add(hat);
+  // Kotak Pizza di Tangan (Muncul saat bawa pesanan)
+  const handBox = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.25, 1.1), new THREE.MeshStandardMaterial({ color: 0xfde68a }));
+  handBox.position.set(0, 1.5, 0.9);
+  handBox.visible = false;
+  playerGroup.add(handBox);
+
+  playerGroup.position.set(-18, 0, -7);
+  scene.add(playerGroup);
+
+  // Motor Kurir 3D
+  const scooterGroup = new THREE.Group();
+  const bodyScooter = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.9, 2.4), new THREE.MeshStandardMaterial({ color: 0xef4444 }));
+  bodyScooter.position.y = 0.8;
+  bodyScooter.castShadow = true;
+  scooterGroup.add(bodyScooter);
+  const boxBack = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.9, 1.0), new THREE.MeshStandardMaterial({ color: 0xf59e0b }));
+  boxBack.position.set(0, 1.5, -0.7);
+  scooterGroup.add(boxBack);
+  scooterGroup.position.set(-11, 0, -8);
+  scene.add(scooterGroup);
+
+  // --- DEKORASI 3D TERAS RESTORAN ---
+  const decorCatalog = [
+    { id: 'plant', name: 'Pot Tanaman Hias 3D', price: 30, tip: 8, owned: false, build: () => {
+      const g = new THREE.Group();
+      const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.5, 1), new THREE.MeshStandardMaterial({ color: 0xb45309 }));
+      pot.position.y = 0.5;
+      const bush = new THREE.Mesh(new THREE.SphereGeometry(1.0), new THREE.MeshStandardMaterial({ color: 0x15803d }));
+      bush.position.y = 1.6;
+      g.add(pot, bush); g.position.set(-23, 0, -10.5); scene.add(g);
+    }},
+    { id: 'umbrella', name: 'Meja Payung Cafe 3D', price: 55, tip: 15, owned: false, build: () => {
+      const g = new THREE.Group();
+      const table = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.4, 0.2), new THREE.MeshStandardMaterial({ color: 0xffffff }));
+      table.position.y = 1.2;
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 3.5), new THREE.MeshStandardMaterial({ color: 0x475569 }));
+      pole.position.y = 1.75;
+      const top = new THREE.Mesh(new THREE.ConeGeometry(2.4, 1.2, 12), new THREE.MeshStandardMaterial({ color: 0xef4444 }));
+      top.position.y = 3.5;
+      g.add(table, pole, top); g.position.set(-13, 0, -10.5); scene.add(g);
+    }},
+    { id: 'statue', name: 'Tugu Pizza Emas 3D', price: 90, tip: 25, owned: false, build: () => {
+      const g = new THREE.Group();
+      const base = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.2, 1.6), new THREE.MeshStandardMaterial({ color: 0x334155 }));
+      base.position.y = 0.6;
+      const disc = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 0.3, 20), new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.6, roughness: 0.2 }));
+      disc.rotation.x = Math.PI / 2; disc.position.y = 2.2;
+      g.add(base, disc); g.position.set(-23, 0, -7); scene.add(g);
+    }}
+  ];
+
+  // --- STATE GAME & LOGIKA ---
+  let money = 80;
+  let onScooter = false;
+  let carrying = null;
+  let activeModal = null;
+  let stock = { dough: 5, sauce: 5, cheese: 5, sosis: 8, jamur: 8 };
+  let cookState = { dough: false, sauce: false, cheese: false, topping: null, baked: false };
+  let order = null;
+
+  function showToast(msg, isError = false) {
+    const t = document.getElementById('toast');
+    t.innerText = msg;
+    t.className = isError ? 'show error' : 'show';
+    setTimeout(() => t.className = '', 2800);
+  }
+
+  function newOrder() {
+    const houses = [
+      { id: 'house1', name: 'Rumah Pak Budi (Atap Hijau)' },
+      { id: 'house2', name: 'Rumah Bu Sinta (Atap Ungu)' }
+    ];
+    const menus = [
+      { id: 'sosis', name: 'Pizza Pepperoni' },
+      { id: 'jamur', name: 'Pizza Jamur' }
+    ];
+    const h = houses[Math.floor(Math.random() * houses.length)];
+    const m = menus[Math.floor(Math.random() * menus.length)];
+    order = { targetId: h.id, targetName: h.name, topping: m.id, pizzaName: m.name, pay: 35 };
+    updateHUD();
+  }
+
+  // Kontrol Keyboard
+  const keys = {};
+  window.addEventListener('keydown', e => {
+    keys[e.key.toLowerCase()] = true;
+    if (e.key === 'Escape') closeModal();
+    if (e.key === ' ') interact();
+    if (e.key.toLowerCase() === 'e') toggleMotor();
+  });
+  window.addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
+
+  function toggleMotor() {
+    if (activeModal) return;
+    if (onScooter) {
+      onScooter = false;
+      scooterGroup.position.copy(playerGroup.position);
+      scooterGroup.position.x += 1.5;
+      showToast('Turun dari motor kurir');
+    } else if (playerGroup.position.distanceTo(scooterGroup.position) < 4) {
+      onScooter = true;
+      showToast('🛵 Naik Motor Kurir! Kecepatan meningkat 2x');
+    }
+  }
+
+  function getActiveZone() {
+    for (let z of zones) {
+      const dist = Math.hypot(playerGroup.position.x - z.x, playerGroup.position.z - z.z);
+      if (dist < 3.2) return z;
+    }
+    return null;
+  }
+
+  function interact() {
+    if (activeModal) return;
+    const z = getActiveZone();
+    if (!z) return;
+
+    if (z.id === 'kitchen') {
+      openModal('modal-kitchen');
+    } else if (z.id === 'market') {
+      renderMarket();
+      openModal('modal-market');
+    } else if (z.id === 'decor') {
+      renderDecor();
+      openModal('modal-decor');
+    } else if (z.id === 'house1' || z.id === 'house2') {
+      if (!carrying) return showToast('Kamu belum membawa kotak pizza!', true);
+      if (order.targetId !== z.id) return showToast(`Salah rumah! Antar ke ${order.targetName}`, true);
+      if (carrying !== order.topping) return showToast(`Pesanan salah! Pelanggan minta ${order.pizzaName}`, true);
+
+      const bonus = decorCatalog.filter(d => d.owned).reduce((s, d) => s + d.tip, 0);
+      money += order.pay + bonus;
+      carrying = null;
+      handBox.visible = false;
+      showToast(`🎉 Terkirim! +$${order.pay} (Bonus Dekorasi: +$${bonus})`);
+      newOrder();
+      updateHUD();
+    }
+  }
+
+  // Fungsi Dapur
+  function cookStep(step) {
+    if (step === 'dough') {
+      if (stock.dough <= 0) return showToast('Stok Adonan habis! Beli di Supermarket', true);
+      if (cookState.dough) return;
+      stock.dough--; cookState.dough = true;
+      document.getElementById('p-dough').style.display = 'block';
+      document.getElementById('p-status').innerText = 'Adonan siap dioles saus';
+    } else if (step === 'sauce') {
+      if (!cookState.dough) return showToast('Taruh adonan dulu!', true);
+      if (stock.sauce <= 0) return showToast('Stok Saus habis!', true);
+      if (cookState.sauce) return;
+      stock.sauce--; cookState.sauce = true;
+      document.getElementById('p-sauce').style.display = 'block';
+    } else if (step === 'cheese') {
+      if (!cookState.sauce) return showToast('Oles saus dulu!', true);
+      if (stock.cheese <= 0) return showToast('Stok Keju habis!', true);
+      if (cookState.cheese) return;
+      stock.cheese--; cookState.cheese = true;
+      document.getElementById('p-cheese').style.display = 'block';
+    } else if (step === 'sosis' || step === 'jamur') {
+      if (!cookState.cheese) return showToast('Tabur keju dulu!', true);
+      if (cookState.topping) return showToast('Topping sudah dipasang!', true);
+      if (stock[step] <= 0) return showToast(`Stok ${step} habis!`, true);
+      stock[step]--; cookState.topping = step;
+      const em = step === 'sosis' ? '🍕' : '🍄';
+      document.getElementById('p-tops').innerText = `${em} ${em} ${em} ${em}`;
+    } else if (step === 'bake') {
+      if (!cookState.topping) return showToast('Lengkapi topping sebelum dipanggang!', true);
+      cookState.baked = true;
+      document.getElementById('p-dough').style.filter = 'brightness(0.82) contrast(1.25)';
+      document.getElementById('p-status').innerText = '✅ Matang! Siap dikemas';
+    }
+    updateHUD();
+  }
+
+  function finishPizza() {
+    if (!cookState.baked) return showToast('Panggang pizza terlebih dahulu!', true);
+    carrying = cookState.topping;
+    handBox.visible = true;
+    cookState = { dough: false, sauce: false, cheese: false, topping: null, baked: false };
+    document.getElementById('p-dough').style.display = 'none';
+    document.getElementById('p-dough').style.filter = 'none';
+    document.getElementById('p-sauce').style.display = 'none';
+    document.getElementById('p-cheese').style.display = 'none';
+    document.getElementById('p-tops').innerText = '';
+    document.getElementById('p-status').innerText = 'Siapkan adonan di atas loyang';
+    closeModal();
+    updateHUD();
+    showToast(`📦 Pizza dikemas! Antar ke ${order.targetName}`);
+  }
+
+  // Supermarket & Dekorasi
+  function renderMarket() {
+    const list = [
+      { k: 'dough', n: 'Adonan (5x)', ic: '🫓', q: 5, p: 12 },
+      { k: 'sauce', n: 'Saus Tomat (5x)', ic: '🍅', q: 5, p: 10 },
+      { k: 'cheese', n: 'Mozzarella (5x)', ic: '🧀', q: 5, p: 12 },
+      { k: 'sosis', n: 'Pepperoni (8x)', ic: '🍕', q: 8, p: 15 },
+      { k: 'jamur', n: 'Jamur (8x)', ic: '🍄', q: 8, p: 12 }
+    ];
+    document.getElementById('market-list').innerHTML = list.map(i => `
+      <div class="item-box">
+        <div style="font-size:36px;">${i.ic}</div>
+        <strong>${i.n}</strong>
+        <div style="font-size:12px; color:#94a3b8; margin-top:4px;">Stok Dapur: ${stock[i.k]}</div>
+        <button onclick="buyItem('${i.k}', ${i.q}, ${i.p})">Beli $${i.p}</button>
+      </div>
+    `).join('');
+  }
+
+  function buyItem(k, q, p) {
+    if (money < p) return showToast('Uang tidak cukup!', true);
+    money -= p; stock[k] += q;
+    renderMarket(); updateHUD();
+    showToast('Stok bahan berhasil dibeli!');
+  }
+
+  function renderDecor() {
+    document.getElementById('decor-list').innerHTML = decorCatalog.map((d, idx) => `
+      <div class="item-box">
+        <div style="font-size:36px;">🪴</div>
+        <strong>${d.name}</strong>
+        <div style="font-size:12px; color:#4ade80; margin-top:4px;">Tip Pengiriman +$${d.tip}</div>
+        <button ${d.owned ? 'disabled' : ''} onclick="buyDecor(${idx})">
+          ${d.owned ? '✅ Terpasang 3D' : 'Beli $' + d.price}
+        </button>
+      </div>
+    `).join('');
+  }
+
+  function buyDecor(idx) {
+    const d = decorCatalog[idx];
+    if (d.owned || money < d.price) return showToast('Uang tidak cukup!', true);
+    money -= d.price;
+    d.owned = true;
+    d.build(); // Munculkan objek 3D di depan restoran!
+    renderDecor(); updateHUD();
+    showToast(`✨ ${d.name} terpasang di teras restoran!`);
+  }
+
+  function openModal(id) { activeModal = id; document.getElementById(id).classList.add('active'); updateHUD(); }
+  function closeModal() { activeModal = null; document.querySelectorAll('.modal-backdrop').forEach(m => m.classList.remove('active')); }
+
+  function updateHUD() {
+    document.getElementById('ui-money').innerText = money;
+    document.getElementById('ui-carry').innerText = carrying ? (carrying === 'sosis' ? 'Pizza Pepperoni' : 'Pizza Jamur') : 'Kosong';
+    document.getElementById('ui-tip').innerText = decorCatalog.filter(d => d.owned).reduce((s, d) => s + d.tip, 0);
+    if (order) {
+      document.getElementById('ui-quest').innerText = `Buat 1 ${order.pizzaName} ➔ Antar ke ${order.targetName}`;
+      document.getElementById('kitchen-target').innerText = `Target Pesanan: ${order.pizzaName} (${order.targetName})`;
+    }
+    ['dough', 'sauce', 'cheese', 'sosis', 'jamur'].forEach(k => {
+      document.getElementById('k-' + k).innerText = stock[k];
+    });
+  }
+
+  // --- ANIMATION LOOP 3D ---
+  function animate() {
+    requestAnimationFrame(animate);
+
+    if (!activeModal) {
+      const speed = onScooter ? 0.36 : 0.18;
+      let dx = 0, dz = 0;
+      if (keys['w'] || keys['arrowup']) dz -= speed;
+      if (keys['s'] || keys['arrowdown']) dz += speed;
+      if (keys['a'] || keys['arrowleft']) dx -= speed;
+      if (keys['d'] || keys['arrowright']) dx += speed;
+
+      if (dx !== 0 || dz !== 0) {
+        const nextX = Math.max(-55, Math.min(55, playerGroup.position.x + dx));
+        const nextZ = Math.max(-55, Math.min(55, playerGroup.position.z + dz));
+
+        // Cek Tabrakan Gedung 3D
+        let blocked = false;
+        for (let c of colliders) {
+          if (nextX > c.minX && nextX < c.maxX && nextZ > c.minZ && nextZ < c.maxZ) {
+            blocked = true; break;
+          }
+        }
+        if (!blocked) {
+          playerGroup.position.x = nextX;
+          playerGroup.position.z = nextZ;
+        }
+        playerGroup.rotation.y = Math.atan2(dx, dz);
+      }
+
+      if (onScooter) {
+        scooterGroup.position.copy(playerGroup.position);
+        scooterGroup.rotation.y = playerGroup.rotation.y;
+      }
+    }
+
+    // Kamera 3D Mengikuti Karakter Secara Halus
+    const camTargetX = playerGroup.position.x;
+    const camTargetZ = playerGroup.position.z + 18;
+    camera.position.x += (camTargetX - camera.position.x) * 0.1;
+    camera.position.y += (16 - camera.position.y) * 0.1;
+    camera.position.z += (camTargetZ - camera.position.z) * 0.1;
+    camera.lookAt(playerGroup.position.x, 1.5, playerGroup.position.z);
+
+    // Highlight Zona Pintu Tujuan
+    zones.forEach(z => {
+      const isTarget = (order && order.targetId === z.id && carrying);
+      z.ring.material.color.setHex(isTarget ? 0x22c55e : 0xfacc15);
+      z.ring.rotation.z += 0.02;
+    });
+
+    // Tampilkan Prompt Interaksi
+    const near = getActiveZone();
+    const prompt = document.getElementById('prompt-box');
+    if (near && !activeModal) {
+      prompt.style.display = 'block';
+      prompt.innerText = `Tekan [SPASI] — ${near.label}`;
+    } else {
+      prompt.style.display = 'none';
+    }
+
+    renderer.render(scene, camera);
+  }
+
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+
+  newOrder();
+  animate();
+</script>
+</body>
+</html>
