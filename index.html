@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pizza Empire 3D Simulator</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cloudflare.com"></script>
+</head>
+<body>
+
+  <div id="hud-top">
+    <div class="glass-card stats">
+      <span class="money">💵 $<span id="ui-money">120</span></span>
+      <span class="hand">✋ Tangan: <b id="ui-hand">Kosong</b></span>
+      <span class="tip">⭐ Tip Dekor: +$<span id="ui-tip">0</span></span>
+    </div>
+    <div class="glass-card order-panel">
+      <div class="order-badge" id="ui-mode">PESANAN BARU</div>
+      <div id="ui-order">Memuat pesanan...</div>
+    </div>
+  </div>
+
+  <div id="crosshair"></div>
+  <div id="prompt">[Klik Kiri] Interaksi</div>
+  <div id="toast">Notifikasi</div>
+
+  <div id="start-screen">
+    <div class="start-box">
+      <h1>🍕 PIZZA EMPIRE 3D</h1>
+      <p>
+        <b>W A S D</b> Jalan di dalam kedai & keluar mengantar pesanan<br>
+        <b>Mouse</b> Arahkan pandangan • <b>Klik Kiri</b> Ambil / Pasang bahan
+      </p>
+      <button id="btn-play">▶ BUKA KEDAI SEKARANG</button>
+    </div>
+  </div>
+
+  <div id="pc-modal">
+    <div class="pc-window">
+      <div class="pc-header">
+        <h3>💻 Sistem Manajemen Kedai & Toko</h3>
+        <button id="btn-close-pc">Tutup [ESC]</button>
+      </div>
+      <div class="pc-tabs">
+        <button class="tab-btn active" data-tab="market">🛒 Belanja Stok Bahan</button>
+        <button class="tab-btn" data-tab="decor">🪴 Aksesoris & Dekorasi 3D</button>
+      </div>
+      <div class="shop-grid" id="shop-container"></div>
+    </div>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
